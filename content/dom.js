@@ -55,14 +55,16 @@
     const data = new DataTransfer();
     data.items.add(file);
     const stem = name.slice(0, 12);
-    const shown = () =>
-      [...document.querySelectorAll('[title], [aria-label], [data-testid], span, div')].some(
+    const mentions = () =>
+      [...document.querySelectorAll('[title], [aria-label], [data-testid], span, div')].filter(
         (el) =>
           !el.closest('#carryover-root, [contenteditable="true"], textarea') &&
           ((el.getAttribute('title') || '').includes(stem) ||
             (el.getAttribute('aria-label') || '').includes(stem) ||
             (el.childElementCount === 0 && el.textContent.includes(stem)))
-      );
+      ).length;
+    const already = mentions();
+    const shown = () => mentions() > already;
 
     const input = [...document.querySelectorAll('input[type="file"]')].find(
       (i) => !i.accept || /\.md|text|\*/.test(i.accept)

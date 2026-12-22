@@ -73,7 +73,7 @@
     if (backup?.app !== 'carryover' || !backup.data) throw new Error('Not a CarryOver backup file');
     for (const k of [...Object.keys(LISTS), 'settings']) {
       const v = backup.data[k];
-      if (v && typeof v === 'object') await set(k, v);
+      if (v && typeof v === 'object' && Array.isArray(v) === Array.isArray(LISTS[k] ?? {})) await set(k, v);
     }
   };
 })((globalThis.CO = globalThis.CO || {}));

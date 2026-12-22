@@ -367,7 +367,8 @@
       const file = h('input', { type: 'file', accept: '.json', 'aria-label': 'Restore backup file', onchange: async () => {
         try {
           await store.restore(JSON.parse(await file.files[0].text()));
-          CO.ui.toast('Backup restored');
+          await app?.reloadSettings();
+        CO.ui.toast('Backup restored');
           render();
         } catch (e) {
           CO.ui.toast(`Could not restore: ${e.message}`);

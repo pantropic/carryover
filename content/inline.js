@@ -55,7 +55,9 @@
 
     const choose = async (item) => {
       const el = CO.dom.composer(platform);
-      const before = CO.dom.read(el).replace(item.trigger, '');
+      const typed = CO.dom.read(el);
+      const at = typed.lastIndexOf(item.trigger.trimEnd());
+      const before = at < 0 ? typed : typed.slice(0, at);
       closeMenu();
       const insert = await item.build();
       if (insert == null) return;

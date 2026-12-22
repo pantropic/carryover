@@ -36,7 +36,8 @@
     app.detectedPlan = () => detected;
     app.model = () => platform.model() || app.current?.model || '';
     app.plan = () => app.settings.plans[platform.id] || detected || (platform.id === 'claude' ? 'free' : 'paid');
-    app.planOf = (id) => app.settings.plans[id] || app.settings.seenPlans[id];    app.autoWindow = (model = app.model()) => CO.contextWindow(platform.id, model, 0, app.plan());
+    app.planOf = (id) => app.settings.plans[id] || app.settings.seenPlans[id];
+    app.autoWindow = (model = app.model()) => CO.contextWindow(platform.id, model, 0, app.plan());
     app.setPlan = async (plan) => {
       const { windows, limits, plans } = await store.settings();
       delete windows[platform.id];
@@ -184,6 +185,7 @@
 
     app.carryDialog = (target = platform.id) => {
       if (app.busy) return CO.ui.toast('Already working on a handoff.');
+      if (app.chaining) return CO.ui.toast('Stop the prompt chain first.');
       if (!app.current?.messages.length && !platform.dom().length) return CO.ui.toast('This chat has no messages to carry forward yet.');
       const messages = app.current?.messages || [];
       const full = (!!messages.length && app.state().percent >= 95) || app.usageReported >= 100;
@@ -360,7 +362,7 @@
     const claimHistory = async (id) => {
       if (!app.arriving || !id || Date.now() > app.arriving.until) return;
       const sent = platform.dom().some((m) => m.role === 'user' && m.text.includes(CO.SEED_TAG));
-      if (!sent) return;
+      if (!sent || (await store.get(historyKey(id), null))) return;
       await store.set(historyKey(id), app.arriving.history);
       app.arriving = null;
     };
@@ -374,6 +376,7 @@
     };
 
     app.runChain = async (chain) => {
+      if (app.busy || app.chaining) return CO.ui.toast('Wait for the current task to finish.');
       const steps = [];
       for (const raw of chain.text.split(/^\s*---\s*$/m).map((s) => s.trim()).filter(Boolean)) {
         const filled = await CO.fillBlanks(raw);
@@ -383,17 +386,21 @@
       let stopped = false;
       app.chaining = true;
       const label = h('span', {}, '');
-      const bar = CO.ui.toast(h('span', { class: 'row' }, label, h('button', { onclick: () => ((stopped = true), bar.remove()) }, 'Stop chain')), 0);
+      const control = {};
+      const bar = h('div', { class: 'reminder card chain', role: 'status' },
+        h('div', { class: 'row' }, label, h('button', { onclick: () => ((stopped = control.cancelled = true), bar.remove()) }, 'Stop chain')));
+      CO.ui.root().append(bar);
       try {
       for (let i = 0; i < steps.length && !stopped; i++) {
         label.textContent = `Running "${chain.title}": step ${i + 1} of ${steps.length}`;
         const composer = await CO.waitFor(() => CO.dom.composer(platform), 10000);
         const before = CO.dom.replyMark(platform);
         if (!composer || !(await CO.dom.write(composer, steps[i])) || !(await CO.dom.send(platform))) return CO.ui.toast(`Chain stopped at step ${i + 1}: could not send.`);
-        if (i < steps.length - 1 && (await CO.dom.waitForReply(platform, before)) == null) return CO.ui.toast(`Chain stopped at step ${i + 1}: no reply.`);
+        if (i < steps.length - 1 && (await CO.dom.waitForReply(platform, before, { timeout: 10 * 60000, stall: 120000, control })) == null && !stopped) return CO.ui.toast(`Chain stopped at step ${i + 1}: no reply.`);
       }
       if (!stopped) CO.ui.toast('Chain finished.');
       } finally {
+        bar.remove();
         app.chaining = false;
       }
     };
@@ -422,8 +429,13 @@
           }
           for (let i = 0; i < stale.length; i++) {
             if (manual) CO.ui.toast(`Indexing ${i + 1} of ${stale.length}…`, 0);
-            const { messages, model } = await platform.load(stale[i].id);
-            await store.putChat({ platform: platform.id, ...stale[i], messages, model, fetched: Date.now() });
+            try {
+              const { messages, model } = await platform.load(stale[i].id);
+              await store.putChat({ platform: platform.id, ...stale[i], messages, model, fetched: Date.now() });
+            } catch (e) {
+              if ([401, 403, 429].includes(e.status)) throw e;
+              console.warn('[CarryOver] skipped a chat that could not be read:', e.message);
+            }
             await CO.sleep(1500);
           }
         }

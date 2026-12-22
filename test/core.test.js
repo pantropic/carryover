@@ -8,7 +8,8 @@ const msg = (role, text, extra = {}) => ({ role, text, attachments: [], ...extra
 const longChat = (n) => Array.from({ length: n }, (_, i) => msg(i % 2 ? 'assistant' : 'user', `message ${i} ` + 'word '.repeat(300)));
 
 test('context windows and meter tiers', () => {
-  assert.equal(CO.contextWindow('claude', 'claude-sonnet-5-5'), 1000000);
+  assert.equal(CO.contextWindow('claude', 'claude-sonnet-5-5'), 500000);
+  assert.equal(CO.contextWindow('claude', 'claude-opus-5-5'), 1000000);
   assert.equal(CO.contextWindow('claude', 'claude-sonnet-4-5'), 200000);
   assert.equal(CO.contextWindow('claude', '', 32000), 32000);
   for (const id of Object.keys(CO.PLATFORMS)) assert.ok(CO.contextWindow(id, '') > 0, id);

@@ -18,13 +18,15 @@
   };
 
   let gptToken = null;
-  const gpt = async (path, init = {}) => {
+  const gpt = async (path, init = {}, retry = true) => {
     gptToken ||= (await json('/api/auth/session')).accessToken;
     return json(`/backend-api/${path}`, {
       ...init,
       headers: { authorization: `Bearer ${gptToken}`, 'content-type': 'application/json' },
     }).catch((e) => {
-      if (e.status === 401) gptToken = null;
+      if (e.status !== 401) throw e;
+      gptToken = null;
+      if (retry) return gpt(path, init, false);
       throw e;
     });
   };
@@ -131,7 +133,7 @@
         text: text.join('\n\n').trim(),
         attachments: [
           ...(m.attachments || []).map((a) => ({ name: a.file_name || 'pasted text', text: a.extracted_content || '' })),
-          ...(m.files || m.files_v2 || []).map((f) => ({ name: f.file_name || 'file' })),
+          ...((m.files?.length ? m.files : m.files_v2) || []).map((f) => ({ name: f.file_name || 'file' })),
         ],
         time: time(m.created_at),
         work: work.length ? work : undefined,
