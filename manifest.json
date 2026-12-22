@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "CarryOver: context meter and handoff for AI chats",
+  "short_name": "CarryOver",
+  "version": "1.2.1",
+  "description": "See how full your AI chat is and carry it into a new chat or another AI. Folders, search, prompts, export. Local only.",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "pages/popup.html", "default_title": "CarryOver" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage", "unlimitedStorage"],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*",
+    "https://grok.com/*",
+    "https://www.kimi.com/*",
+    "https://kimi.com/*",
+    "https://chat.qwen.ai/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://grok.com/*",
+        "https://www.kimi.com/*",
+        "https://kimi.com/*",
+        "https://chat.qwen.ai/*"
+      ],
+      "js": [
+        "core/util.js",
+        "core/models.js",
+        "core/handoff.js",
+        "core/export.js",
+        "core/search.js",
+        "core/store.js",
+        "platforms/platforms.js",
+        "content/dom.js",
+        "content/ui.js",
+        "content/panel.js",
+        "content/meter.js",
+        "content/inline.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "open-panel": { "suggested_key": { "default": "Alt+Shift+O" }, "description": "Open the CarryOver panel" },
+    "find-in-chat": { "suggested_key": { "default": "Alt+Shift+F" }, "description": "Find in this chat" },
+    "carry-forward": { "suggested_key": { "default": "Alt+Shift+C" }, "description": "Carry this chat forward" },
+    "search-all": { "suggested_key": { "default": "Ctrl+Shift+Period" }, "description": "Search all AI chats" }
+  }
+}

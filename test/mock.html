@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mock chat</title>
+  <style>
+    body { font: 15px system-ui; margin: 0; background: #fff; }
+    main { max-width: 640px; margin: 0 auto; padding: 24px 16px 200px; }
+    [data-testid] { padding: 10px 14px; border-radius: 12px; margin: 10px 0; white-space: pre-wrap; }
+    [data-testid=user-message] { background: #eef2ff; }
+    [data-testid=assistant-message] { background: #f6f6f4; }
+    footer { position: fixed; bottom: 0; left: 0; right: 0; padding: 16px; background: #fff; }
+    #box { max-width: 640px; margin: 0 auto; min-height: 48px; border: 1px solid #ccc; border-radius: 12px; padding: 10px; white-space: pre-wrap; max-height: 120px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <main id="log"></main>
+  <footer>
+    <div id="files"></div>
+    <input type="file" id="file">
+    <div id="box" class="ProseMirror" contenteditable="true"></div>
+    <button id="send" aria-label="Submit">Send</button>
+    <button id="stop" aria-label="Stop" hidden>Stop</button>
+  </footer>
+  <script>
+    window.opened = [];
+    window.chrome = { runtime: { id: 'mock', sendMessage: async (m) => (opened.push(m.url), { ok: true }), onMessage: { addListener() {} } } };
+    const log = document.getElementById('log');
+    const box = document.getElementById('box');
+    function add(role, text) {
+      const el = document.createElement('div');
+      el.dataset.testid = `${role}-message`;
+      el.textContent = text;
+      log.append(el);
+    }
+    document.getElementById('send').onclick = () => {
+      const text = box.innerText.trim();
+      if (!text) return;
+      add('user', text);
+      box.textContent = '';
+      const stop = document.getElementById('stop');
+      stop.hidden = false;
+      setTimeout(() => (stop.hidden = true, add('assistant', text.includes('brief request')
+        ? '<carryover_brief>\nGoal: plan a Kyoto trip. Prefers short bullet lists. Next step: day 2.\n</carryover_brief>'
+        : 'Noted.')), 2500);
+    };
+    document.getElementById('file').onchange = (e) => (document.getElementById('files').textContent = e.target.files[0].name);
+    add('user', 'Help me plan a 3 day trip to Kyoto. Budget 60,000 yen. Keep answers as short bullet lists.');
+    add('assistant', 'Day 1: Higashiyama, Kiyomizu-dera, Gion in the evening.');
+    add('user', 'Great. No temples on day 2, I want food and shopping.');
+    add('assistant', 'Day 2: Nishiki Market, Teramachi arcade, Pontocho dinner.');
+  </script>
+  <script src="../core/util.js"></script>
+  <script src="../core/models.js"></script>
+  <script src="../core/handoff.js"></script>
+  <script src="../core/export.js"></script>
+  <script src="../core/search.js"></script>
+  <script src="../core/store.js"></script>
+  <script src="../platforms/platforms.js"></script>
+  <script src="../content/dom.js"></script>
+  <script src="../content/ui.js"></script>
+  <script src="../content/panel.js"></script>
+  <script src="../content/meter.js"></script>
+  <script src="../content/inline.js"></script>
+  <script src="../content/main.js"></script>
+  <script>
+    const platform = { ...CO.platformFor('grok.com'), load: undefined, list: undefined, chatId: () => 'mock-chat-1' };
+    platform.conversation = async () => ({ platform: 'grok', id: 'mock-chat-1', title: 'Kyoto trip', model: '', messages: platform.dom(), source: 'page' });
+    CO.createApp(platform).then((app) => {
+      window.app = app;
+      const timer = setInterval(() => (CO.ui.alive() ? app.tick() : (clearInterval(timer), CO.ui.lost())), 1000);
+      app.receive(location.hash.match(/carryover=([a-z0-9]+)/)?.[1]);
+    });
+  </script>
+</body>
+</html>
