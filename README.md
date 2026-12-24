@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: light)" srcset="assets/banner-day.svg"><img src="assets/banner.svg" width="100%" alt="CarryOver: move a long AI chat into a new one"></picture>
+
 # CarryOver
 
 A browser extension for ChatGPT, Claude, Gemini, Grok, Kimi and Qwen. It shows how full a chat's context window is and moves the conversation into a new chat, or to another AI, without you explaining it again. No account, no server, no tracking, no build step.
